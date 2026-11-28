@@ -22,6 +22,11 @@ export default function BriefView({
     (sum, d) => sum + (d.selected.length === 0 ? d.filteredOut.length : 0),
     0
   );
+  const showCounts = [...new Set(brief.domains.map((d) => d.papersToShow).filter((n) => n > 0))];
+  const topPerDomainText =
+    showCounts.length === 1
+      ? `Top ${showCounts[0]} per domain`
+      : "The top papers in each domain (count set per domain in Settings)";
   const [activeId, setActiveId] = useState(brief.domains[0]?.domainId);
   const activeDomain = brief.domains.find((d) => d.domainId === activeId) ?? brief.domains[0];
   const [openItem, setOpenItem] = useState<BriefItemView | null>(null);
@@ -79,9 +84,17 @@ export default function BriefView({
           Week of {brief.weekStart}
         </h1>
         <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-500">
-          {brief.papersScanned} scanned &middot; {totalShown} AI-surfaced
-          {totalUnscored > 0 && ` (+${totalUnscored} shown unscored)`} &middot;{" "}
-          {brief.domains.length} domains
+          {brief.papersScanned} papers scanned across {brief.domains.length} domain
+          {brief.domains.length === 1 ? "" : "s"} &middot; {totalShown} surfaced by AI
+          {totalUnscored > 0 && ` (+${totalUnscored} shown unscored)`}
+        </p>
+        {/* Criteria mirror the scoring prompt in lib/gemini.ts -- keep them in sync. */}
+        <p className="mt-1 max-w-3xl text-xs leading-relaxed text-neutral-400 dark:text-neutral-600">
+          Papers are scored 1–10 by Gemini on new benchmarks or datasets, surprising or
+          contradicting evaluation results, changing how a problem is framed, and strong evidence
+          over hype or real-world/industrial applicability; incremental tweaks and vague claims are
+          penalised. {topPerDomainText} by score are shown; the rest stay visible under
+          &ldquo;filtered-out papers&rdquo;.
         </p>
       </div>
 
@@ -103,9 +116,15 @@ export default function BriefView({
 
           <div key={activeDomain.domainId} className="animate-fade-in-up space-y-4">
             <p className="text-xs text-neutral-400 dark:text-neutral-600">
-              {activeDomain.scanned} scanned, {activeDomain.selected.length} shown
+              {activeDomain.scanned} scanned in this domain &middot; {activeDomain.selected.length} shown
               {!hasSelected && hasAnyPapers && " · showing all scanned papers (none AI-scored yet)"}
             </p>
+            {hasSelected && (
+              <p className="text-xs text-neutral-500 dark:text-neutral-500">
+                {mainRowItems.length} shown: {priorityCounts.high ?? 0} high,{" "}
+                {priorityCounts.medium ?? 0} medium, {priorityCounts.low ?? 0} low
+              </p>
+            )}
 
             {hasAnyPapers && mainRowItems.length > 0 && (
               <div className="flex flex-wrap gap-2">

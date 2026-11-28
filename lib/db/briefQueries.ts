@@ -25,6 +25,7 @@ export type BriefDomainView = {
   domainId: number;
   domainName: string;
   scanned: number;
+  papersToShow: number;
   selected: BriefItemView[];
   filteredOut: BriefItemView[];
 };
@@ -156,13 +157,16 @@ export async function getBriefDetail(briefId: number): Promise<BriefDetail | nul
     ...Object.keys(domainScanned).map(Number),
   ]);
   const domainNameLookup = new Map<number, string>(rows.map((r) => [r.domainId, r.domainName]));
-  const missingIds = [...domainIds].filter((id) => !domainNameLookup.has(id));
-  if (missingIds.length > 0) {
-    const missingDomains = await db
-      .select({ id: domains.id, name: domains.name })
+  const papersToShowLookup = new Map<number, number>();
+  if (domainIds.size > 0) {
+    const domainRows = await db
+      .select({ id: domains.id, name: domains.name, papersToShow: domains.papersToShow })
       .from(domains)
-      .where(inArray(domains.id, missingIds));
-    for (const d of missingDomains) domainNameLookup.set(d.id, d.name);
+      .where(inArray(domains.id, [...domainIds]));
+    for (const d of domainRows) {
+      if (!domainNameLookup.has(d.id)) domainNameLookup.set(d.id, d.name);
+      papersToShowLookup.set(d.id, d.papersToShow);
+    }
   }
 
   const grouped = new Map<number, BriefDomainView>();
@@ -171,6 +175,7 @@ export async function getBriefDetail(briefId: number): Promise<BriefDetail | nul
       domainId,
       domainName: domainNameLookup.get(domainId) ?? `Domain ${domainId}`,
       scanned: domainScanned[domainId] ?? 0,
+      papersToShow: papersToShowLookup.get(domainId) ?? 0,
       selected: [],
       filteredOut: [],
     });
